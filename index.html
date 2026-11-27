@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  PARA PIPE · cómo editar
+  ------------------------------------------------------------
+  · Abre este archivo con doble clic en cualquier navegador.
+  · Los textos están en el HTML; busca los comentarios ✏️.
+  · Los marcadores de juegos, las promesas del dado y las
+    palabras de la montaña rusa están en el bloque
+    "DATOS EDITABLES" al principio del <script>.
+  · Las curvas del fondo (A_t de Pipe, B_t tuya) se definen
+    en las funciones serieA / serieB.
+  ============================================================
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Para Pipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0b10;
+    --ink: #eee6da;
+    --muted: #a39890;
+    --dim: #5d5459;
+    --line: #2a2430;
+    --pipe: #f2b766;   /* Pipe · A_t */
+    --yo: #ea8f9e;     /* Dnnny · B_t */
+    --glow: #ffe2b8;   /* juntos · S_t */
+    --tallo: #9cc4a0;
+    --mono: "IBM Plex Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+    --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: var(--serif); overflow: hidden; -webkit-font-smoothing: antialiased;
+    background: radial-gradient(120% 90% at 50% 110%, #22171f 0%, var(--bg) 62%);
+  }
+  ::selection { background: var(--pipe); color: var(--bg); }
+  #cielo { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+  /* ---------- escenas ---------- */
+  #escenario { position: fixed; inset: 0; z-index: 1; }
+  .escena {
+    position: absolute; inset: 0; display: flex; overflow-y: auto;
+    padding: 4rem 1.5rem 7rem; opacity: 0; visibility: hidden; outline: none;
+    transition: opacity .9s ease, visibility 0s linear .9s;
+  }
+  .escena.activa { opacity: 1; visibility: visible; transition: opacity .9s ease, visibility 0s; }
+  .contenido { margin: auto; width: 100%; max-width: 680px; }
+  .contenido.ancho { max-width: 1100px; }
+  .r { opacity: 0; transform: translateY(10px); transition: opacity 1s ease, transform 1s ease; }
+  .escena.activa .r { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * .5s + .25s); }
+
+  .susurro { font-family: var(--mono); font-size: .8rem; color: var(--muted); margin: 0 0 1.6rem; letter-spacing: .02em; }
+  .susurro b { color: var(--pipe); font-weight: 500; }
+  .prosa {
+    font-size: clamp(1.3rem, 2.4vw, 1.7rem); line-height: 1.55; margin: 0 0 1em; text-wrap: pretty;
+    text-shadow: 0 0 18px var(--bg), 0 0 6px var(--bg), 0 0 2px var(--bg);
+  }
+  .prosa.grande { font-size: clamp(1.7rem, 3.6vw, 2.45rem); line-height: 1.3; }
+  .prosa em { color: var(--glow); }
+  .mono { font-family: var(--mono); font-size: .85rem; color: var(--muted); line-height: 1.8; text-shadow: 0 0 10px var(--bg); }
+  .ok { color: var(--pipe); }
+  .c-pipe { color: var(--pipe); } .c-yo { color: var(--yo); } .c-glow { color: var(--glow); }
+
+  .btn {
+    font-family: var(--mono); font-size: .95rem; background: rgba(13,11,16,.6); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 2px; padding: .75rem 1.15rem; cursor: pointer;
+    transition: border-color .2s, color .2s, background .2s, transform .35s cubic-bezier(.3,1.4,.5,1);
+  }
+  .btn:hover, .btn:focus-visible { border-color: var(--pipe); color: var(--pipe); outline: none; }
+  .btn.primario { border-color: var(--pipe); color: var(--bg); background: var(--pipe); }
+  .btn.primario:hover, .btn.primario:focus-visible { background: var(--glow); border-color: var(--glow); color: var(--bg); }
+  .btn.mini { font-size: .75rem; padding: .45rem .75rem; }
+
+  /* ---------- entrada ---------- */
+  .terminal { font-family: var(--mono); color: var(--muted); font-size: .9rem; line-height: 1.9; min-height: 5.7em; text-shadow: 0 0 10px var(--bg); }
+  .pregunta { font-family: var(--mono); font-weight: 500; font-size: clamp(2.2rem, 7vw, 4rem); letter-spacing: -.02em; margin: 1.4rem 0 2rem; text-shadow: 0 0 30px var(--bg); }
+  .cursor { display: inline-block; width: .55em; height: .95em; background: var(--pipe); vertical-align: -.08em; margin-left: .12em; animation: parpadeo 1.1s steps(1) infinite; }
+  @keyframes parpadeo { 50% { opacity: 0; } }
+  .oculto-intro { opacity: 0; transform: translateY(8px); transition: opacity .8s ease, transform .8s ease; pointer-events: none; }
+  .visible-intro { opacity: 1; transform: none; pointer-events: auto; }
+  .respuestas { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; min-height: 3.2rem; }
+  #btnNo { position: relative; z-index: 2; }
+  .pista { font-family: var(--mono); font-size: .78rem; color: var(--dim); margin-top: 1.4rem; min-height: 1.2em; }
+  #mensajeNo { margin-top: 2rem; padding: 1.2rem 1.3rem; border-left: 2px solid var(--yo); background: rgba(234,143,158,.07); max-width: 34rem; display: none; }
+  #mensajeNo.mostrar { display: block; animation: aparecer .6s ease; }
+  #mensajeNo p { margin: 0 0 1rem; font-size: 1.2rem; line-height: 1.5; }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(6px); } }
+
+  /* ---------- código ---------- */
+  pre.codigo {
+    font-family: var(--mono); font-size: clamp(.85rem, 1.6vw, 1rem); line-height: 2;
+    background: rgba(13,11,16,.75); border: 1px solid var(--line); padding: 1.2rem 1.4rem; margin: 0 0 2rem; overflow-x: auto;
+  }
+  .k { color: var(--yo); } .f { color: var(--pipe); } .cm { color: var(--dim); }
+
+  /* ---------- huecos donde el fondo se vuelve protagonista ---------- */
+  .dos-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 2.5rem; align-items: center; }
+  @media (max-width: 860px) { .dos-col { grid-template-columns: 1fr; gap: 1.5rem; } }
+  .hueco { border: 1px solid var(--line); aspect-ratio: 16 / 10; position: relative; touch-action: pan-y; }
+  #huecoPlano { cursor: crosshair; }
+  #huecoMontana { aspect-ratio: 16 / 9; }
+  .lectura {
+    display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: .25rem 1.2rem;
+    font-family: var(--mono); font-size: .78rem; color: var(--muted);
+    border: 1px solid var(--line); border-top: 0; padding: .7rem .9rem; background: rgba(13,11,16,.7);
+  }
+  .lectura .estado { grid-column: 1 / -1; color: var(--glow); }
+  .leyenda { display: flex; gap: 1.1rem; flex-wrap: wrap; font-family: var(--mono); font-size: .75rem; color: var(--muted); margin-top: .7rem; }
+  .leyenda i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: .4rem; }
+
+  /* ---------- marcador ---------- */
+  .marcador { font-family: var(--mono); font-size: .8rem; margin: 0 0 1.6rem; background: rgba(13,11,16,.7); border: 1px solid var(--line); padding: 1rem 1rem .6rem; }
+  .marcador .cab { display: grid; grid-template-columns: 1fr 11rem 1fr; color: var(--muted); margin-bottom: .6rem; }
+  .marcador .cab span:first-child { text-align: right; } .marcador .cab span:nth-child(2) { text-align: center; color: var(--dim); }
+  .fila { display: grid; grid-template-columns: 1fr 11rem 1fr; align-items: center; margin-bottom: .55rem; }
+  .fila .nombre { text-align: center; color: var(--ink); font-size: .75rem; padding: 0 .5rem; }
+  .barra { height: 18px; position: relative; }
+  .barra b { position: absolute; top: 0; bottom: 0; width: 0; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+  .barra.izq b { right: 0; background: var(--pipe); }
+  .barra.der b { left: 0; background: var(--yo); }
+  .barra span { position: absolute; top: 50%; transform: translateY(-50%); font-size: .75rem; color: var(--muted); transition: right 1.2s cubic-bezier(.2,.8,.2,1), left 1.2s cubic-bezier(.2,.8,.2,1); }
+  .barra.izq span { right: .4rem; } .barra.der span { left: .4rem; }
+  .total { display: grid; grid-template-columns: 1fr 11rem 1fr; border-top: 1px solid var(--line); padding-top: .6rem; margin-top: .3rem; color: var(--glow); }
+  .total span:first-child { text-align: right; } .total span:nth-child(2) { text-align: center; color: var(--dim); }
+  @media (max-width: 560px) {
+    .marcador .cab, .fila, .total { grid-template-columns: 1fr 7rem 1fr; }
+    .fila .nombre { font-size: .68rem; }
+  }
+  .coop { font-family: var(--mono); font-size: .8rem; background: rgba(13,11,16,.7); border: 1px solid var(--line); padding: 1rem; margin: 0 0 1.6rem; }
+  .coop .item { margin-bottom: 1rem; }
+  .coop .item:last-child { margin-bottom: .2rem; }
+  .coop .tit { display: flex; justify-content: space-between; color: var(--ink); margin-bottom: .35rem; font-size: .78rem; }
+  .coop .tit span:last-child { color: var(--muted); }
+  .pista-barra { height: 14px; background: rgba(255,255,255,.05); display: flex; overflow: hidden; }
+  .pista-barra b { display: block; width: 0; height: 100%; transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
+  .coop .notas { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .7rem; margin-top: .35rem; }
+
+  /* ---------- dado ---------- */
+  .juego { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2rem; align-items: start; margin-bottom: 1.4rem; }
+  @media (max-width: 640px) { .juego { grid-template-columns: 1fr; justify-items: start; } }
+  .reglas { font-family: var(--mono); font-size: .78rem; color: var(--muted); line-height: 1.75; margin: 0 0 1.4rem; white-space: pre; background: rgba(13,11,16,.7); border-left: 2px solid var(--pipe); padding: .6rem 1rem; overflow-x: auto; }
+  .dado { background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink); display: block; }
+  .dado pre { margin: 0; font-family: var(--mono); font-size: 1.35rem; line-height: 1.15; color: var(--ink); text-shadow: 0 0 14px rgba(255,226,184,.35); transition: transform .2s; }
+  .dado:hover pre, .dado:focus-visible pre { color: var(--glow); }
+  .dado:focus-visible { outline: 1px dashed var(--pipe); outline-offset: 6px; }
+  .dado.rodando pre { animation: rodar .12s linear infinite; }
+  @keyframes rodar { 0% { transform: rotate(-6deg) translateY(-2px); } 50% { transform: rotate(6deg) translateY(2px); } 100% { transform: rotate(-6deg) translateY(-2px); } }
+  .dado-pie { font-family: var(--mono); font-size: .72rem; color: var(--dim); margin-top: .7rem; text-align: center; }
+  .carta { min-height: 8.5rem; border: 1px solid var(--line); background: rgba(13,11,16,.75); padding: 1rem 1.2rem; }
+  .carta .num { font-family: var(--mono); font-size: .78rem; color: var(--pipe); margin: 0 0 .5rem; }
+  .carta p.prosa { font-size: clamp(1.15rem, 2vw, 1.35rem); margin: 0; }
+  .carta.nueva { animation: aparecer .5s ease; }
+  .cromos { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; font-family: var(--mono); font-size: .72rem; }
+  .cromos li { border: 1px dashed var(--line); color: var(--dim); padding: .3rem .55rem; transition: all .4s; }
+  .cromos li.si { border-style: solid; border-color: var(--pipe); color: var(--pipe); background: rgba(242,183,102,.08); }
+  .stats { font-family: var(--mono); font-size: .72rem; color: var(--dim); }
+  #finJuego { display: none; margin-top: 1.6rem; border: 1px solid var(--glow); padding: 1.2rem 1.4rem; background: rgba(255,226,184,.05); }
+  #finJuego.mostrar { display: block; animation: aparecer .8s ease; }
+  #finJuego .mono { color: var(--glow); margin: 0 0 .8rem; }
+
+  /* ---------- montaña rusa ---------- */
+  .contadores { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-family: var(--mono); font-size: .75rem; color: var(--muted); border: 1px solid var(--line); border-top: 0; padding: .6rem .9rem; background: rgba(13,11,16,.7); }
+  .contadores .c-glow { color: var(--glow); }
+  #remate { opacity: 0; transform: translateY(8px); transition: opacity 1.4s ease, transform 1.4s ease; margin-top: 1.2rem; }
+  #remate.mostrar { opacity: 1; transform: none; }
+
+  /* ---------- flores ---------- */
+  pre.ramo { font-family: var(--mono); font-size: clamp(.9rem, 3.4vw, 1.35rem); line-height: 1.2; margin: 0 0 1.8rem; text-shadow: 0 0 12px var(--bg); }
+  .ramo .fila-r { opacity: 0; transition: opacity .7s ease; display: block; }
+  .ramo .fila-r.on { opacity: 1; }
+  .ramo .pt-a { color: var(--pipe); } .ramo .pt-b { color: var(--yo); }
+  .ramo .par { color: var(--dim); } .ramo .ctr { color: var(--glow); text-shadow: 0 0 10px var(--glow); }
+  .ramo .tl { color: var(--tallo); } .ramo .lz { color: var(--yo); }
+  .ramo .ch { color: var(--glow); animation: titilar 2.4s ease-in-out infinite; }
+  @keyframes titilar { 50% { opacity: .2; } }
+  .firma { font-family: var(--serif); font-style: italic; font-size: clamp(1.4rem, 3vw, 2rem); color: var(--muted); margin: 2rem 0 .2rem; }
+  .firma-nombre { font-family: var(--serif); font-size: clamp(2.4rem, 6vw, 3.6rem); color: var(--glow); margin: 0 0 2rem; text-shadow: 0 0 30px rgba(255,226,184,.3); }
+
+  /* ---------- línea del tiempo (navegación) ---------- */
+  .linea {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: .6rem 1.6rem 1.1rem;
+    background: linear-gradient(to top, var(--bg) 35%, rgba(13,11,16,0));
+    font-family: var(--mono); font-size: .72rem; color: var(--dim);
+    transition: opacity .8s, transform .8s;
+  }
+  .linea.oculto { opacity: 0; transform: translateY(100%); pointer-events: none; }
+  .linea .fila-eje { display: flex; align-items: center; gap: 1rem; max-width: 900px; margin: 0 auto; }
+  .eje { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
+  .eje::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 1px; background: var(--line); }
+  .eje .hecho { position: absolute; left: 0; top: 12px; height: 1px; background: var(--pipe); transition: width .8s ease; }
+  .tick { position: absolute; top: 0; transform: translateX(-50%); background: none; border: 0; padding: 4px 6px; color: var(--dim); font-family: var(--mono); font-size: .7rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tick::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line); transition: background .3s, box-shadow .3s; }
+  .tick.pasado::before { background: var(--pipe); }
+  .tick.actual { color: var(--glow); }
+  .tick.actual::before { background: var(--glow); box-shadow: 0 0 10px var(--glow); }
+  .tick.proximo::before { animation: latido 1.6s ease-in-out infinite; }
+  @keyframes latido { 50% { box-shadow: 0 0 0 5px rgba(242,183,102,.25); background: var(--pipe); } }
+  .tick:focus-visible { outline: 1px solid var(--pipe); }
+  .pista-nav { text-align: center; margin-top: .2rem; transition: opacity .8s; }
+  .pista-nav.fuera { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .r, .escena, .oculto-intro, #remate, .ramo .fila-r { transition: none !important; }
+    .cursor, .tick.proximo::before, .ramo .ch, .dado.rodando pre { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="cielo" aria-hidden="true"></canvas>
+
+<main id="escenario">
+
+  <!-- ===================== ENTRADA ===================== -->
+  <section class="escena activa" id="entrada" data-progreso="20" tabindex="-1" aria-label="Entrada">
+    <div class="contenido">
+      <div class="terminal" id="terminal" aria-live="polite"></div>
+      <h1 class="pregunta oculto-intro" id="pregunta">¿Eres Pipe?<span class="cursor" aria-hidden="true"></span></h1>
+      <div class="respuestas oculto-intro" id="respuestas">
+        <button class="btn primario" id="btnSi">Sí, soy Pipe</button>
+        <button class="btn" id="btnNo">No</button>
+      </div>
+      <p class="pista" id="pista"></p>
+      <div id="mensajeNo" role="status">
+        <!-- ✏️ -->
+        <p>Esto lo hice para Pipe. Si no eres él, gracias por la curiosidad: este rinconcito es suyo <span class="mono">(:</span></p>
+        <button class="btn" id="btnEnRealidad">en realidad sí soy Pipe →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== t₀ · TIEMPO ===================== -->
+  <section class="escena" data-progreso="32" tabindex="-1" aria-label="El tiempo">
+    <div class="contenido">
+      <p class="susurro r">Δt pequeño · ∫ contenido dt <b>enorme</b></p>
+      <!-- ✏️ -->
+      <p class="prosa r">Pipe:</p>
+      <p class="prosa r">Nos conocemos desde hace muy poco en este plano ilusorio al que llamamos <em>tiempo</em>.</p>
+      <p class="prosa r">Y aun así, en lo que respecta a contenido, estoy muy satisfecho con todo lo que ya sabemos el uno del otro. Hay conversaciones que pesan más que meses.</p>
+    </div>
+  </section>
+
+  <!-- ===================== t₁ · SEGURO ===================== -->
+  <section class="escena" data-progreso="47" tabindex="-1" aria-label="Seguro">
+    <div class="contenido">
+      <p class="susurro r">n = 1 · <b>primera vez</b></p>
+      <!-- ✏️ -->
+      <p class="prosa grande r">Es la primera vez que me siento seguro de tener a un hombre a mi lado.</p>
+      <p class="prosa r">Te admiro. Y cada vez que hablamos encuentro una razón nueva para hacerlo.</p>
+      <p class="prosa r">Deseo seguir conociéndote.</p>
+    </div>
+  </section>
+
+  <!-- ===================== t* · EL PLANO ===================== -->
+  <section class="escena" id="escenaPlano" data-fondo="plano" data-progreso="100" tabindex="-1" aria-label="El plano de la vida">
+    <div class="contenido ancho">
+      <div class="dos-col">
+        <div>
+          <p class="susurro r">t → <b>t*</b></p>
+          <!-- ✏️ -->
+          <p class="prosa r">Antes de conocernos, cada uno iba a su ritmo: tú con tus subidas y bajadas, yo con las mías.</p>
+          <p class="prosa r">Entre tantas trayectorias posibles, lo estadísticamente probable era no coincidir nunca. Y sin embargo, en este plano cartesiano llamado vida, nos cruzamos.</p>
+          <p class="prosa r">Lo que más me gusta es lo que pasa después: no nos promediamos ni nos perdemos el uno en el otro. <em>Nos sumamos.</em></p>
+          <p class="mono r">P(A<sub>t</sub> = B<sub>t</sub>) a priori ≈ 0.000…01<br>S<sub>t</sub> = A<sub>t</sub> + B<sub>t</sub> &nbsp;<span class="ok">→ más alto, con más impulso</span></p>
+        </div>
+        <div class="r">
+          <div class="hueco" id="huecoPlano" role="img" aria-label="Gráfica: dos series con altibajos propios, la de Pipe y la mía, se cruzan en t*; después se suman en una sola curva más alta."></div>
+          <div class="lectura" aria-live="off">
+            <span id="lt">t = —</span><span id="lx">—</span>
+            <span id="la" class="c-pipe">A<sub>t</sub> · Pipe = —</span><span id="lb" class="c-yo">B<sub>t</sub> · Dnnny = —</span>
+            <span class="estado" id="le">&nbsp;</span>
+          </div>
+          <div class="leyenda">
+            <span><i style="background:var(--pipe)"></i>A<sub>t</sub> · tu trayectoria</span>
+            <span><i style="background:var(--yo)"></i>B<sub>t</sub> · la mía</span>
+            <span><i style="background:var(--glow)"></i>S<sub>t</sub> · la nuestra</span>
+            <span style="color:var(--dim)">↔ recorre la gráfica</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== LO QUE QUIERO ===================== -->
+  <section class="escena" data-progreso="100" data-intensidad=".55" tabindex="-1" aria-label="Lo que quiero">
+    <div class="contenido">
+      <p class="susurro r">&gt; compilando lo que siento… <b>0 errores</b></p>
+      <!-- ✏️ -->
+      <p class="prosa r">Quiero, pretendo y aspiro a:</p>
+<pre class="codigo r"><span class="f">conocerte</span>(más);
+<span class="f">permitir</span>(que_me_conozcas);
+<span class="f">aprender</span>(de_ti);
+
+<span class="k">while</span> (juntos) {
+  <span class="f">acompañarnos</span>();
+  <span class="f">crecer</span>();  <span class="cm">// sobre todo esto</span>
+}</pre>
+      <p class="prosa r">Siento que esto es algo más que casualidad.</p>
+      <p class="prosa grande r">Y espero que me permitas <em>ser más</em>.</p>
+    </div>
+  </section>
+
+  <!-- ===================== MARCADOR ===================== -->
+  <section class="escena" id="escenaMarcador" data-progreso="100" data-intensidad=".35" tabindex="-1" aria-label="Historial de partidas">
+    <div class="contenido">
+      <p class="susurro r">historial de partidas · <b>datos reales, lamentablemente</b></p>
+      <!-- ✏️ -->
+      <p class="prosa r">Hemos jugado a muchas cosas. Y los números, hay que decirlo, no me favorecen:</p>
+      <div class="marcador r" id="marcador"></div>
+      <p class="prosa r">Lo acepto con dignidad. Y con mi 1–0 en veneno, que nadie me quita.</p>
+      <p class="prosa r">Pero mis partidas favoritas son las cooperativas: ahí no hay marcador, solo un mismo objetivo.</p>
+      <div class="coop r" id="coop"></div>
+    </div>
+  </section>
+
+  <!-- ===================== EL JUEGO (DADO) ===================== -->
+  <section class="escena" id="escenaJuego" data-progreso="100" data-intensidad=".35" tabindex="-1" aria-label="Un juego muy en serio">
+    <div class="contenido">
+      <p class="susurro r">nueva partida · modo: <b>muy en serio</b></p>
+      <!-- ✏️ -->
+      <p class="prosa r">Como en todos los juegos que hemos jugado hasta ahora, te propongo uno más. Esta vez, muy en serio.</p>
+<pre class="reglas r">JUEGO ........ enamorarnos
+JUGADORES .... 2 (tú y yo)
+MECÁNICA ..... lanza el dado; cada cara es una promesa
+OBJETIVO ..... reunir las 6
+FINALES ...... 1</pre>
+      <div class="juego r">
+        <div>
+          <button class="dado" id="dado" aria-label="Lanzar el dado"><pre id="caraDado"></pre></button>
+          <p class="dado-pie" id="dadoPie">toca el dado</p>
+        </div>
+        <div>
+          <div class="carta" id="carta" aria-live="polite">
+            <p class="num">cara ? · ???</p>
+            <p class="prosa" style="color:var(--muted)">Lanza el dado para descubrir la primera promesa.</p>
+          </div>
+        </div>
+      </div>
+      <ul class="cromos r" id="cromos"></ul>
+      <p class="stats r" id="stats"></p>
+      <div id="finJuego" role="status">
+        <p class="mono">— fin de la partida · 6/6 —</p>
+        <!-- ✏️ -->
+        <p class="prosa">Sí: el dado estaba cargado a tu favor. Es que este juego tiene una sola regla.</p>
+        <p class="prosa grande">El único final posible es enamorarnos, y amarnos hasta que la variable <em>tiempo</em> nos lo permita.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== MONTAÑA RUSA ===================== -->
+  <section class="escena" id="escenaMontana" data-fondo="montana" data-progreso="100" tabindex="-1" aria-label="La montaña rusa">
+    <div class="contenido ancho">
+      <div class="dos-col">
+        <div>
+          <p class="susurro r">próxima atracción · <b>S<sub>t</sub>, la nuestra</b></p>
+          <!-- ✏️ -->
+          <p class="prosa r">Cuando estemos en una montaña rusa, subiendo y cayendo desde las alturas, aunque esté asustado y gritando por mi vida, voy a estar feliz de verte y de sentirte a mi lado.</p>
+          <p class="prosa r">Pero la vida también es una de esas curvas: subidas lentas, bajadas que no avisan, giros que no se ven venir.</p>
+          <p class="prosa r">Y por primera vez, aun con miedo, quiero subirme a tu lado a todas ellas.</p>
+        </div>
+        <div class="r">
+          <div class="hueco" id="huecoMontana" role="img" aria-label="Una montaña rusa sobre la curva S_t, con dos personas en el carrito."></div>
+          <div class="contadores">
+            <span id="cMano">manos: 0</span><span id="cAbrazo">abrazos: 0</span><span id="cBeso">besos: 0</span><span class="c-glow" id="cMiedo">miedo: 0</span>
+          </div>
+          <div style="margin-top:.7rem"><button class="btn mini" id="btnVuelta">↺ otra vuelta</button></div>
+        </div>
+      </div>
+      <div id="remate">
+        <!-- ✏️ -->
+        <p class="prosa grande">Nada me da miedo si me vas a dar tu mano, un abrazo y un beso al final de cada subida y de cada bajada.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FLORES ===================== -->
+  <section class="escena" id="escenaFlores" data-progreso="100" data-intensidad=".5" tabindex="-1" aria-label="Flores para Pipe">
+    <div class="contenido">
+      <pre class="ramo" id="ramo" aria-label="Un ramo de flores en arte ASCII; los pétalos de cada flor forman el nombre PIPE." role="img"></pre>
+      <!-- ✏️ -->
+      <p class="prosa r">Unas flores para ti. No se marchitan: están hechas de caracteres, de amor y del nombre del hombre que me gusta.</p>
+      <p class="mono r">(es lo máximo que pude hacer a mano, prometo mejorar las flores, tú sabes que tqm)</p>
+      <p class="prosa r">Gracias por leer hasta aquí, con calma y a tu ritmo.</p>
+      <p class="firma r">te quiere,</p>
+      <p class="firma-nombre r">Dnnny</p>
+      <div class="r"><button class="btn mini" id="btnReiniciar">↺ volver a t₀</button></div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="linea oculto" id="linea" aria-label="Línea del tiempo">
+  <div class="fila-eje">
+    <span>t</span>
+    <div class="eje" id="eje"><div class="hecho" id="hecho"></div></div>
+    <span>∞</span>
+  </div>
+  <div class="pista-nav" id="pistaNav">rueda ↓ · desliza ↑ · o toca el siguiente punto del tiempo</div>
+</nav>
+
+<script>
+/* ============================================================
+   DATOS EDITABLES ✏️
+   ============================================================ */
+const MARCADOR = [ // competitivos
+  { juego: "Quemados · básquet",    pipe: 3, danny: 1 },
+  { juego: "Veneno · básquet",      pipe: 0, danny: 1 },
+  { juego: "Cestas desde el punto", pipe: 3, danny: 1 },
+  { juego: "Naruto x Bleach",       pipe: 3, danny: 0 },
+  { juego: "The King of Fighters",  pipe: 3, danny: 0 },
+];
+const COOP = [ // cooperativos
+  { juego: "Jim Loves Mary", partes: [{ quien: "juntos", p: 100, color: "var(--glow)" }], estado: "completado ✓" },
+  { juego: "Bad Ice Cream",  partes: [{ quien: "juntos", p: 30,  color: "var(--glow)" }], estado: "30% · en progreso" },
+  { juego: "Bread & Fred",   partes: [{ quien: "juntos", p: 5,   color: "var(--glow)" }], estado: "5% · recién empezamos" },
+  { juego: "Poppy Playtime · cap. 1", estado: "completado ✓", partes: [
+      { quien: "Dnnny", p: 40, color: "var(--yo)",   nota: "Dnnny 40% · la parte que no daba miedo" },
+      { quien: "Pipe",  p: 60, color: "var(--pipe)", nota: "Pipe 60% · la difícil (a mí sí me asusta)" } ] },
+];
+const PROMESAS = [ // caras del dado
+  { cara: 1, titulo: "quererte",   texto: "Quererte bonito: sin prisa, sin miedo, de esa forma que se nota en los detalles pequeños." },
+  { cara: 2, titulo: "cuidarte",   texto: "Cuidarte en los días buenos y, sobre todo, en los pesados." },
+  { cara: 3, titulo: "respetarte", texto: "Respetarte: tu tiempo, tu espacio, tus silencios y tu manera de ser." },
+  { cara: 4, titulo: "ser importante en tu vida", texto: "Ganarme un lugar importante en tu vida. No por insistir, sino porque valga la pena tenerme ahí." },
+  { cara: 5, titulo: "acompañarte", texto: "Acompañarte en cada partida, aunque me sigas ganando 3–0." },
+  { cara: 6, titulo: "crecer contigo", texto: "Crecer contigo: aprender de ti y dejar que aprendas de mí." },
+];
+const MONTANA = ["+ tu mano", "+ un abrazo", "+ un beso"];
+
+/* ============================================================ */
+const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const lerp = (a, b, k) => a + (b - a) * k;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = { pipe: css("--pipe"), yo: css("--yo"), glow: css("--glow"), ink: css("--ink"), muted: css("--muted"), dim: css("--dim"), line: css("--line"), bg: css("--bg") };
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function semilla(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ============================================================
+   LAS SERIES  ✏️
+   A_t (Pipe): más rápida y oscilante.  B_t (Dnnny): más pausada.
+   Antes de t* cada una va por su lado; en t* coinciden;
+   después se suman: S_t = A_t + B_t.
+   ============================================================ */
+const T = 100, TS = 55, YMAX = 13;
+function serieA(t) {
+  if (t <= TS) { const u = t / TS; return 4 + 2.6 * Math.pow(1 - u, .8) + (0.9 * Math.sin(.9 * t) + 0.5 * Math.sin(2.3 * t + 1) + 0.35 * Math.sin(4.1 * t + .4)) * (1 - u); }
+  const d = t - TS, v = d / (T - TS), r = Math.min(1, d / 4);
+  return 4 + 1.2 * v + 0.4 * v * v + 0.6 * Math.sin(.95 * d) * r;
+}
+function serieB(t) {
+  if (t <= TS) { const u = t / TS; return 4 - 2.4 * Math.pow(1 - u, .8) + (0.7 * Math.sin(.33 * t + 2) + 0.4 * Math.sin(.8 * t + .5)) * (1 - u); }
+  const d = t - TS, v = d / (T - TS), r = Math.min(1, d / 4);
+  return 4 + 1.0 * v + 0.3 * v * v + 0.5 * Math.sin(.42 * d) * r;
+}
+const serieS = t => serieA(t) + serieB(t);
+
+// otras trayectorias posibles (las que no se cruzaron)
+const fantasmas = (() => {
+  const rnd = semilla(11), out = [];
+  for (let k = 0; k < 18; k++) {
+    let y = .6 + rnd() * 11.5; const meta = .8 + rnd() * 11; const pts = [];
+    for (let t = 0; t <= T; t += .5) { y += (meta - y) * .03 + (rnd() - .5) * .7; y = Math.max(.3, Math.min(12.7, y)); pts.push(y); }
+    out.push(pts);
+  }
+  return out;
+})();
+
+/* ============================================================
+   ESCENAS
+   ============================================================ */
+const escenas = [...document.querySelectorAll(".escena")];
+const total = escenas.length - 1;
+let actual = 0;
+escenas.forEach(sec => sec.querySelectorAll(".r").forEach((el, i) => el.style.setProperty("--i", i)));
+
+/* ============================================================
+   FONDO · cielo de caracteres + series + montaña rusa
+   ============================================================ */
+const Fondo = (() => {
+  const cv = $("#cielo"), cx = cv.getContext("2d");
+  const glifos = ["·", "·", "·", ".", "+", "*", "˚", "✦", "+"];
+  let W, H, dpr, estrellas = [], coords = [], fugaz = null, proximaFugaz = 3000;
+  const puntero = { x: -999, y: -999 };
+  let persecucion = 0;
+
+  const st = {
+    rect: null, foco: 0, mont: 0, inten: 1, prog: 0, progMeta: 20,
+    hoverT: null, alListo: null,
+    // montaña
+    tc: TS, montando: false, extremos: [], sigExt: 0, cuenta: 0, flotantes: [], onExtremo: null, onFin: null
+  };
+
+  function crear() {
+    dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(W * H / 4200);
+    estrellas = Array.from({ length: n }, () => ({
+      x: Math.random() * W, y: Math.random() * H, g: glifos[Math.floor(Math.random() * glifos.length)],
+      a: .12 + Math.random() * .5, f: .4 + Math.random() * 1.8, p: Math.random() * 6.28,
+      s: 9 + Math.random() * 8, tono: Math.random() < .22 ? "pipe" : Math.random() < .12 ? "yo" : "ink"
+    }));
+    coords = Array.from({ length: Math.max(10, Math.round(W / 120)) }, (_, i) => {
+      const hx = Math.random() * W, hy = Math.random() * H;
+      return { hx, hy, x: hx, y: hy, txt: textoCoord(hx, hy, true), r: 34 + (i % 6) * 16, ang: i * 2.399, v: .6 + (i % 4) * .25, fase: Math.random() * 6.28 };
+    });
+    if (!st.rect) st.rect = rectFondo();
+  }
+  function textoCoord(px, py, azar) {
+    const x = azar ? Math.random() * 20 - 10 : px / W * 20 - 10, y = azar ? Math.random() * 14 - 7 : (1 - py / H) * 14 - 7;
+    return `(${x.toFixed(2)}, ${y.toFixed(2)})`;
+  }
+  const rectFondo = () => ({ x: -10, y: H * .14, w: W + 20, h: H * .72 });
+  const rectDe = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+
+  addEventListener("pointermove", e => { puntero.x = e.clientX; puntero.y = e.clientY; });
+  addEventListener("pointerdown", e => { puntero.x = e.clientX; puntero.y = e.clientY; });
+
+  // ----- dibujo de las series -----
+  function mapa(r, P) {
+    return { X: t => r.x + P + t / T * (r.w - 2 * P), Y: y => r.y + r.h - P - y / YMAX * (r.h - 2 * P) };
+  }
+  function trazo(fn, t0, t1, m, paso = .2) {
+    cx.beginPath();
+    for (let t = t0, i = 0; t <= t1 + 1e-6; t += paso, i++) { const X = m.X(t), Y = m.Y(fn(t)); i ? cx.lineTo(X, Y) : cx.moveTo(X, Y); }
+    const X = m.X(t1), Y = m.Y(fn(t1)); cx.lineTo(X, Y);
+  }
+  function texto(t, x, y, color, tam = 11, alin = "left") {
+    cx.font = `${tam}px "IBM Plex Mono", monospace`; cx.textAlign = alin; cx.textBaseline = "middle"; cx.fillStyle = color; cx.fillText(t, x, y);
+  }
+  function punto(x, y, color, r = 3.5, brillo = 10) {
+    cx.save(); cx.shadowColor = color; cx.shadowBlur = brillo; cx.fillStyle = color; cx.beginPath(); cx.arc(x, y, r, 0, 6.283); cx.fill(); cx.restore();
+  }
+
+  function dibujarSeries(r, alfa) {
+    if (alfa < .01) return;
+    const f = st.foco, P = lerp(6, 34, f), m = mapa(r, P), p = st.prog;
+    cx.save(); cx.globalAlpha = alfa; cx.lineJoin = "round"; cx.lineCap = "round";
+
+    // rejilla
+    cx.strokeStyle = rgba(COL.ink, .035 + .07 * f); cx.lineWidth = 1;
+    cx.beginPath();
+    for (let t = 0; t <= T; t += 5) { cx.moveTo(m.X(t), m.Y(0)); cx.lineTo(m.X(t), m.Y(YMAX)); }
+    for (let y = 0; y <= YMAX; y += 1) { cx.moveTo(m.X(0), m.Y(y)); cx.lineTo(m.X(T), m.Y(y)); }
+    cx.stroke();
+
+    // otras trayectorias posibles
+    cx.lineWidth = 1;
+    fantasmas.forEach((pts, k) => {
+      cx.strokeStyle = rgba(COL.ink, .07 + (k % 3) * .025);
+      cx.beginPath();
+      const lim = Math.floor(Math.min(p, T) / .5);
+      for (let i = 0; i <= lim; i++) { const X = m.X(i * .5), Y = m.Y(pts[i]); i ? cx.lineTo(X, Y) : cx.moveTo(X, Y); }
+      cx.stroke();
+    });
+    if (f > .05) texto("otras trayectorias posibles", m.X(3), m.Y(fantasmas[4][6]) - 10, rgba(COL.muted, .55 * f), 10);
+
+    // ejes
+    if (f > .02) {
+      cx.strokeStyle = rgba(COL.dim, f); cx.beginPath();
+      cx.moveTo(m.X(0), m.Y(0)); cx.lineTo(m.X(T), m.Y(0)); cx.moveTo(m.X(0), m.Y(0)); cx.lineTo(m.X(0), m.Y(YMAX)); cx.stroke();
+      texto("tiempo →", m.X(T), m.Y(0) + 13, rgba(COL.dim, f), 10, "right");
+      texto("vida", m.X(0) + 6, m.Y(YMAX) + 4, rgba(COL.dim, f), 10);
+    }
+
+    // A y B antes del cruce
+    const hasta = Math.min(p, TS);
+    cx.lineWidth = 2;
+    cx.shadowBlur = 8;
+    cx.strokeStyle = COL.pipe; cx.shadowColor = COL.pipe; trazo(serieA, 0, hasta, m, .15); cx.stroke();
+    cx.strokeStyle = COL.yo; cx.shadowColor = COL.yo; trazo(serieB, 0, hasta, m, .15); cx.stroke();
+    cx.shadowBlur = 0;
+
+    if (p < TS) {
+      punto(m.X(p), m.Y(serieA(p)), COL.pipe); punto(m.X(p), m.Y(serieB(p)), COL.yo);
+      texto("A(t) · Pipe", m.X(p) + 9, m.Y(serieA(p)) - 10, rgba(COL.pipe, .9));
+      texto("B(t) · Dnnny", m.X(p) + 9, m.Y(serieB(p)) + 12, rgba(COL.yo, .9));
+    } else {
+      // después: aportes individuales (tenues) + la suma
+      cx.lineWidth = 1.2; cx.setLineDash([3, 5]);
+      cx.strokeStyle = rgba(COL.pipe, .55); trazo(serieA, TS, p, m); cx.stroke();
+      cx.strokeStyle = rgba(COL.yo, .55); trazo(serieB, TS, p, m); cx.stroke();
+      // conector: los dos valores se suman
+      cx.strokeStyle = rgba(COL.glow, .6); cx.beginPath(); cx.moveTo(m.X(TS), m.Y(serieA(TS))); cx.lineTo(m.X(TS), m.Y(serieS(TS))); cx.stroke();
+      cx.setLineDash([]);
+      texto("+", m.X(TS) - 10, m.Y((serieA(TS) + serieS(TS)) / 2), COL.glow, 13, "center");
+      cx.lineWidth = 2.6; cx.strokeStyle = COL.glow; cx.shadowColor = COL.glow; cx.shadowBlur = 14;
+      trazo(serieS, TS, p, m, .15); cx.stroke(); cx.shadowBlur = 0;
+      punto(m.X(p), m.Y(serieS(p)), COL.glow, 4, 16);
+      texto(f > .5 ? "S(t) = A(t) + B(t)" : "S(t)", m.X(Math.min(p, T - 1)) - 6, Math.min(m.Y(serieS(p)), m.Y(11.4)) - 22, rgba(COL.glow, .95), 11, "right");
+      // el cruce
+      punto(m.X(TS), m.Y(serieA(TS)), "#fff", 4.5, 20);
+      if (f > .05) {
+        texto("t*", m.X(TS), m.Y(0) + 13, rgba(COL.glow, f), 10, "center");
+        texto("A = B", m.X(TS) + 8, m.Y(serieA(TS)) + 14, rgba(COL.glow, .9 * f), 10);
+        texto("A(t) · Pipe", m.X(4), m.Y(serieA(4)) - 16, rgba(COL.pipe, f), 10);
+        texto("B(t) · Dnnny", m.X(4), m.Y(serieB(4)) + 18, rgba(COL.yo, f), 10);
+      }
+    }
+
+    // barrido interactivo
+    if (st.hoverT != null && f > .8) {
+      const t = st.hoverT, X = m.X(t);
+      cx.setLineDash([2, 4]); cx.strokeStyle = rgba(COL.muted, .7); cx.lineWidth = 1;
+      cx.beginPath(); cx.moveTo(X, m.Y(0)); cx.lineTo(X, m.Y(YMAX)); cx.stroke(); cx.setLineDash([]);
+      punto(X, m.Y(serieA(t)), COL.pipe, 4, 6); punto(X, m.Y(serieB(t)), COL.yo, 4, 6);
+      if (t < TS) { cx.strokeStyle = rgba(COL.glow, .5); cx.beginPath(); cx.moveTo(X, m.Y(serieA(t))); cx.lineTo(X, m.Y(serieB(t))); cx.stroke(); }
+      else punto(X, m.Y(serieS(t)), COL.glow, 5, 14);
+    }
+    cx.restore();
+  }
+
+  // ----- montaña rusa -----
+  const S_MIN = (() => { let a = Infinity, b = -Infinity; for (let t = TS; t <= T; t += .1) { const s = serieS(t); a = Math.min(a, s); b = Math.max(b, s); } return [a, b]; })();
+  (function extremos() {
+    let prev = serieS(TS + .05) - serieS(TS);
+    for (let t = TS + .1; t < T - .3; t += .05) {
+      const d = serieS(t + .05) - serieS(t);
+      if (Math.sign(d) !== Math.sign(prev) && d !== 0) st.extremos.push(t);
+      prev = d;
+    }
+    st.extremos.push(T);
+  })();
+  function mapaMontana(r) {
+    const [smin, smax] = S_MIN;
+    return { X: t => r.x + 18 + (t - TS) / (T - TS) * (r.w - 36), Y: s => r.y + 52 + (1 - (s - smin) / (smax - smin)) * (r.h - 52 - 34) };
+  }
+  function dibujarMontana(r, alfa, dt) {
+    if (alfa < .01) return;
+    const m = mapaMontana(r);
+    cx.save(); cx.globalAlpha = alfa; cx.lineJoin = "round";
+    // estructura
+    cx.strokeStyle = rgba(COL.ink, .14); cx.lineWidth = 1;
+    cx.beginPath();
+    for (let X = m.X(TS) + 8; X < m.X(T); X += 22) {
+      const t = TS + (X - m.X(TS)) / (m.X(T) - m.X(TS)) * (T - TS), Y = m.Y(serieS(t));
+      cx.moveTo(X, Y + 5); cx.lineTo(X, r.y + r.h - 10);
+    }
+    cx.stroke();
+    cx.setLineDash([2, 5]); cx.strokeStyle = rgba(COL.dim, .9); cx.beginPath(); cx.moveTo(r.x + 8, r.y + r.h - 10); cx.lineTo(r.x + r.w - 8, r.y + r.h - 10); cx.stroke(); cx.setLineDash([]);
+    // rieles
+    const riel = off => { cx.beginPath(); for (let t = TS, i = 0; t <= T + 1e-6; t += .15, i++) { const X = m.X(t), Y = m.Y(serieS(t)) + off; i ? cx.lineTo(X, Y) : cx.moveTo(X, Y); } };
+    cx.strokeStyle = rgba(COL.glow, .45); cx.lineWidth = 1.2; riel(5); cx.stroke();
+    cx.strokeStyle = COL.glow; cx.lineWidth = 2.2; cx.shadowColor = COL.glow; cx.shadowBlur = 12; riel(0); cx.stroke(); cx.shadowBlur = 0;
+    cx.strokeStyle = rgba(COL.glow, .3); cx.lineWidth = 1; cx.beginPath();
+    for (let t = TS; t <= T; t += .9) { const X = m.X(t), Y = m.Y(serieS(t)); cx.moveTo(X, Y); cx.lineTo(X, Y + 5); }
+    cx.stroke();
+
+    // avance del carrito
+    if (st.montando) {
+      const [smin, smax] = S_MIN, s = serieS(st.tc);
+      const vel = 2.4 + 5.2 * Math.pow((smax - s) / (smax - smin), 1.3);
+      st.tc = Math.min(T, st.tc + vel * dt);
+      while (st.sigExt < st.extremos.length && st.extremos[st.sigExt] <= st.tc) {
+        const te = st.extremos[st.sigExt];
+        st.flotantes.push({ txt: MONTANA[st.cuenta % MONTANA.length], x: m.X(te), y: m.Y(serieS(te)) - 34, nace: performance.now(), t: te });
+        st.onExtremo && st.onExtremo(st.cuenta % MONTANA.length);
+        st.cuenta++; st.sigExt++;
+      }
+      if (st.tc >= T) { st.montando = false; st.onFin && st.onFin(); }
+    }
+    // carrito: dos personas tomadas de la mano
+    const X = m.X(st.tc), Y = m.Y(serieS(st.tc));
+    const t2 = Math.min(T, st.tc + .3), t1 = Math.max(TS, st.tc - .3);
+    const ang = Math.atan2(m.Y(serieS(t2)) - m.Y(serieS(t1)), m.X(t2) - m.X(t1));
+    cx.save(); cx.translate(X, Y); cx.rotate(ang);
+    cx.fillStyle = COL.bg; cx.strokeStyle = COL.ink; cx.lineWidth = 1.4;
+    cx.beginPath(); cx.roundRect ? cx.roundRect(-17, -13, 34, 11, 3) : cx.rect(-17, -13, 34, 11); cx.fill(); cx.stroke();
+    cx.fillStyle = COL.dim; cx.beginPath(); cx.arc(-10, -1, 2.4, 0, 6.283); cx.arc(10, -1, 2.4, 0, 6.283); cx.fill();
+    cx.strokeStyle = COL.ink; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-6, -15); cx.lineTo(-1, -17); cx.lineTo(1, -17); cx.lineTo(6, -15); cx.stroke();
+    punto(-8, -19, COL.pipe, 4.2, 8); punto(8, -19, COL.yo, 4.2, 8);
+    cx.restore();
+    texto("Pipe", X - 8, Y - 38, rgba(COL.pipe, .0 + .8 * (st.tc < TS + 3)), 9, "center");
+    texto("Dnnny", X + 10, Y - 38, rgba(COL.yo, .8 * (st.tc < TS + 3)), 9, "center");
+    // mensajes en cada subida y bajada
+    const ahora = performance.now();
+    st.flotantes = st.flotantes.filter(fl => ahora - fl.nace < 2600);
+    st.flotantes.forEach(fl => {
+      const k = (ahora - fl.nace) / 2600;
+      texto(fl.txt, fl.x, fl.y - k * 26, rgba(COL.glow, Math.sin(Math.min(1, k * 1.3) * Math.PI) * .95), 12, "center");
+    });
+    cx.restore();
+  }
+
+  // ----- cielo -----
+  function dibujarCielo(t, dt) {
+    for (const e of estrellas) {
+      const a = reducido ? e.a : e.a * (.5 + .5 * Math.sin(t / 1000 * e.f + e.p));
+      cx.font = `${e.s}px "IBM Plex Mono", monospace`;
+      cx.fillStyle = rgba(e.tono === "pipe" ? COL.pipe : e.tono === "yo" ? COL.yo : COL.ink, a);
+      cx.fillText(e.g, e.x, e.y);
+    }
+    // estrella fugaz
+    if (!reducido) {
+      if (!fugaz && t > proximaFugaz) fugaz = { x: Math.random() * W * .7, y: Math.random() * H * .4, vx: 380 + Math.random() * 200, vy: 140 + Math.random() * 90, vida: 0 };
+      if (fugaz) {
+        fugaz.vida += dt; fugaz.x += fugaz.vx * dt; fugaz.y += fugaz.vy * dt;
+        for (let i = 0; i < 10; i++) {
+          cx.fillStyle = rgba(COL.glow, (1 - i / 10) * .8 * Math.max(0, 1 - fugaz.vida / 1.3));
+          cx.font = `${12 - i * .6}px monospace`;
+          cx.fillText(i ? "·" : "✦", fugaz.x - fugaz.vx * i * .018, fugaz.y - fugaz.vy * i * .018);
+        }
+        if (fugaz.vida > 1.3) { fugaz = null; proximaFugaz = t + 4000 + Math.random() * 6000; }
+      }
+    }
+    // coordenadas: flotan… y persiguen al cursor cerca del "Sí"
+    let cerca = false;
+    if (actual === 0 && $("#respuestas").classList.contains("visible-intro")) {
+      const b = $("#btnSi").getBoundingClientRect();
+      cerca = Math.hypot(puntero.x - (b.left + b.width / 2), puntero.y - (b.top + b.height / 2)) < 190;
+    }
+    persecucion = lerp(persecucion, cerca ? 1 : 0, Math.min(1, dt * (cerca ? 4 : 1.5)));
+    const vivo = textoCoord(puntero.x, puntero.y, false);
+    cx.textAlign = "center"; cx.textBaseline = "middle";
+    coords.forEach((c, i) => {
+      const giro = c.ang + t / 1000 * c.v;
+      const tx = lerp(c.hx + Math.sin(t / 4000 + c.fase) * 12, puntero.x + Math.cos(giro) * c.r, persecucion);
+      const ty = lerp(c.hy + Math.cos(t / 5000 + c.fase) * 9, puntero.y + Math.sin(giro) * c.r * .7, persecucion);
+      c.x = lerp(c.x, tx, Math.min(1, dt * (3 + (i % 4))));
+      c.y = lerp(c.y, ty, Math.min(1, dt * (3 + (i % 4))));
+      const base = .12 + .1 * Math.sin(t / 1700 + c.fase);
+      cx.font = `${10 + persecucion * 1}px "IBM Plex Mono", monospace`;
+      cx.fillStyle = persecucion > .05 ? rgba(i % 3 === 0 ? COL.yo : COL.pipe, lerp(base, .85, persecucion)) : rgba(COL.muted, base);
+      cx.fillText(persecucion > .3 ? vivo : c.txt, c.x, c.y);
+    });
+  }
+
+  // ----- bucle -----
+  let ultimo = performance.now();
+  function cuadro(ahora) {
+    const dt = Math.min(.05, (ahora - ultimo) / 1000); ultimo = ahora;
+    const sec = escenas[actual], modo = sec.dataset.fondo || "fondo";
+    const meta = modo === "plano" ? rectDe($("#huecoPlano")) : modo === "montana" ? rectDe($("#huecoMontana")) : rectFondo();
+    const k = reducido ? 1 : 1 - Math.pow(.02, dt);
+    for (const p of ["x", "y", "w", "h"]) st.rect[p] = lerp(st.rect[p], meta[p], k);
+    st.foco = lerp(st.foco, modo === "fondo" ? 0 : 1, k);
+    st.mont = lerp(st.mont, modo === "montana" ? 1 : 0, k);
+    st.inten = lerp(st.inten, modo === "fondo" ? parseFloat(sec.dataset.intensidad || "1") : 1, k);
+    st.progMeta = Math.max(st.progMeta, parseFloat(sec.dataset.progreso || "0"));
+    if (st.prog < st.progMeta) {
+      st.prog = reducido ? st.progMeta : Math.min(st.progMeta, st.prog + dt * (modo === "plano" ? 11 : 3.2));
+      if (st.prog >= T && st.alListo) { st.alListo(); st.alListo = null; }
+    }
+
+    cx.clearRect(0, 0, W, H);
+    dibujarCielo(ahora, dt);
+    const alfa = lerp(.62, 1, st.foco) * st.inten;
+    dibujarSeries(st.rect, alfa * (1 - st.mont));
+    dibujarMontana(st.rect, st.mont, dt);
+    requestAnimationFrame(cuadro);
+  }
+
+  crear();
+  addEventListener("resize", crear);
+  requestAnimationFrame(cuadro);
+  return { st, mapa, P: 34 };
+})();
+
+/* ============================================================
+   NAVEGACIÓN · una línea del tiempo
+   ============================================================ */
+const eje = $("#eje"), ETQ = ["t₀", "t₁", "t*", "t₂", "t₃", "t₄", "t₅", "t₆"];
+const ticks = [];
+for (let i = 1; i <= total; i++) {
+  const b = document.createElement("button");
+  b.className = "tick"; b.textContent = ETQ[i - 1] || `t${i}`;
+  b.style.left = `${(i - 1) / (total - 1) * 100}%`;
+  b.setAttribute("aria-label", `Ir al momento ${i} de ${total}`);
+  b.onclick = e => { e.stopPropagation(); ir(i); };
+  eje.appendChild(b); ticks.push(b);
+}
+eje.addEventListener("pointerdown", e => {
+  if (e.target.closest(".tick")) return;
+  const r = eje.getBoundingClientRect(), k = (e.clientX - r.left) / r.width;
+  ir(Math.round(k * (total - 1)) + 1);
+});
+
+const alEntrar = {};
+let navegaciones = 0;
+function ir(n) {
+  n = Math.max(1, Math.min(total, n));
+  if (n === actual) return;
+  escenas[actual].classList.remove("activa");
+  actual = n;
+  const sec = escenas[n];
+  sec.scrollTop = 0; sec.classList.add("activa"); sec.focus({ preventScroll: true });
+  $("#linea").classList.remove("oculto");
+  ticks.forEach((b, i) => { b.classList.toggle("actual", i === n - 1); b.classList.toggle("pasado", i < n - 1); b.classList.toggle("proximo", i === n); });
+  $("#hecho").style.width = `${(n - 1) / (total - 1) * 100}%`;
+  if (++navegaciones > 2) $("#pistaNav").classList.add("fuera");
+  alEntrar[sec.id] && alEntrar[sec.id]();
+}
+
+addEventListener("keydown", e => {
+  if (actual === 0) return;
+  if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) { e.preventDefault(); ir(actual + 1); }
+  if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
+});
+
+// rueda: avanza al llegar al final de lo que se puede leer
+let acumulado = 0, bloqueo = false;
+addEventListener("wheel", e => {
+  if (actual === 0 || bloqueo) return;
+  const sec = escenas[actual];
+  const abajo = sec.scrollTop + sec.clientHeight >= sec.scrollHeight - 2, arriba = sec.scrollTop <= 0;
+  if ((e.deltaY > 0 && abajo) || (e.deltaY < 0 && arriba)) acumulado += e.deltaY; else acumulado = 0;
+  if (Math.abs(acumulado) > 140) {
+    ir(actual + Math.sign(acumulado)); acumulado = 0; bloqueo = true;
+    setTimeout(() => bloqueo = false, 1200);
+  }
+}, { passive: true });
+
+// deslizar con el dedo
+let toque = null;
+addEventListener("touchstart", e => {
+  if (actual === 0) return;
+  const sec = escenas[actual];
+  toque = { x: e.touches[0].clientX, y: e.touches[0].clientY, abajo: sec.scrollTop + sec.clientHeight >= sec.scrollHeight - 2, arriba: sec.scrollTop <= 0 };
+}, { passive: true });
+addEventListener("touchend", e => {
+  if (!toque) return;
+  const dx = e.changedTouches[0].clientX - toque.x, dy = e.changedTouches[0].clientY - toque.y;
+  if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+    if (dy < 0 && toque.abajo) ir(actual + 1);
+    if (dy > 0 && toque.arriba) ir(actual - 1);
+  } else if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && !e.target.closest(".hueco")) {
+    ir(actual + (dx < 0 ? 1 : -1));
+  }
+  toque = null;
+});
+
+/* ============================================================
+   ENTRADA · "¿Eres Pipe?"
+   ============================================================ */
+(async () => {
+  const term = $("#terminal");
+  const lineas = [ // ✏️
+    ["> trazando dos trayectorias…", ""],
+    ["> buscando el punto (t*, y*)… ", "✓"],
+    ["> antes de seguir, una pregunta:", ""]
+  ];
+  for (const [txt, ok] of lineas) {
+    const div = document.createElement("div"); term.appendChild(div);
+    if (reducido) div.textContent = txt; else for (const ch of txt) { div.textContent += ch; await esperar(26); }
+    if (ok) { const s = document.createElement("span"); s.className = "ok"; s.textContent = ok; div.appendChild(s); }
+    if (!reducido) await esperar(380);
+  }
+  $("#pregunta").classList.add("visible-intro");
+  await esperar(reducido ? 0 : 600);
+  $("#respuestas").classList.add("visible-intro");
+})();
+$("#btnSi").onclick = () => ir(1);
+$("#btnEnRealidad").onclick = () => ir(1);
+
+(() => {
+  const no = $("#btnNo"), si = $("#btnSi"), pista = $("#pista");
+  const etiquetas = ["¿no?", "mmm…", "¿segurísimo?", "No"];
+  const pistas = ["// el botón «no» es un poco tímido", "// …muy tímido", "// vale, ya se deja", "// vale, ya se deja"];
+  const MAX = 4; let saltos = 0, dx = 0, dy = 0;
+  function esquivar(e) {
+    if (saltos >= MAX) return false;
+    e.preventDefault();
+    const r = no.getBoundingClientRect(), baseX = r.left - dx, baseY = r.top - dy;
+    const s = si.getBoundingClientRect(), M = 18;
+    const pisaSi = (x, y) => x < s.right + M && x + r.width > s.left - M && y < s.bottom + M && y + r.height > s.top - M;
+    let nx, ny, n = 0;
+    do {
+      nx = (Math.random() * 2 - 1) * 220; ny = (Math.random() * 2 - 1) * 80;
+      nx = Math.max(12 - baseX, Math.min(innerWidth - r.width - 12 - baseX, nx));
+      ny = Math.max(12 - baseY, Math.min(innerHeight - r.height - 12 - baseY, ny));
+    } while ((Math.hypot(nx - dx, ny - dy) < 90 || pisaSi(baseX + nx, baseY + ny)) && ++n < 60);
+    dx = nx; dy = ny;
+    no.style.transform = `translate(${dx}px, ${dy}px)`;
+    no.textContent = etiquetas[saltos]; pista.textContent = pistas[saltos];
+    saltos++; si.style.transform = `scale(${1 + saltos * .05})`;
+    return true;
+  }
+  no.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") esquivar(e); });
+  no.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse" && esquivar(e)) no.dataset.salto = "1"; });
+  no.addEventListener("click", () => {
+    if (no.dataset.salto) { delete no.dataset.salto; return; }
+    $("#mensajeNo").classList.add("mostrar"); pista.textContent = "";
+    $("#btnEnRealidad").focus({ preventScroll: true });
+  });
+})();
+
+/* ============================================================
+   EL PLANO · lectura interactiva
+   ============================================================ */
+(() => {
+  const hueco = $("#huecoPlano"), st = Fondo.st;
+  const L = { t: $("#lt"), x: $("#lx"), a: $("#la"), b: $("#lb"), e: $("#le") };
+  const f2 = v => v.toFixed(2);
+  function leer(t) {
+    t = Math.max(0, Math.min(T, t));
+    if (Math.abs(t - TS) < .8) t = TS;
+    st.hoverT = t;
+    const a = serieA(t), b = serieB(t);
+    L.t.textContent = t === TS ? "t = t*" : `t = ${t.toFixed(1)}`;
+    L.a.innerHTML = `A<sub>t</sub> · Pipe = ${f2(a)}`; L.b.innerHTML = `B<sub>t</sub> · Dnnny = ${f2(b)}`;
+    if (t < TS) {
+      const d = Math.abs(a - b);
+      L.x.textContent = `Δ = ${f2(d)}`;
+      L.e.textContent = d > 3 ? "> cada uno con su ritmo" : d > 1 ? "> las curvas se acercan…" : "> casi…";
+    } else if (t === TS) {
+      L.x.textContent = "Δ = 0.00"; L.e.textContent = "> A = B · aquí nos encontramos ✦";
+    } else {
+      L.x.innerHTML = `<span class="c-glow">S<sub>t</sub> = ${f2(a + b)}</span>`;
+      L.e.textContent = "> S = A + B · juntos, más alto";
+    }
+  }
+  function puntero(e) {
+    const r = hueco.getBoundingClientRect(), P = Fondo.P;
+    leer((e.clientX - r.left - P) / (r.width - 2 * P) * T);
+  }
+  hueco.addEventListener("pointermove", puntero);
+  hueco.addEventListener("pointerdown", puntero);
+  alEntrar.escenaPlano = () => {
+    if (st.hoverT == null) st.alListo = () => leer(TS);
+    if (st.prog >= T && st.hoverT == null) leer(TS);
+  };
+})();
+
+/* ============================================================
+   MARCADOR
+   ============================================================ */
+(() => {
+  const m = $("#marcador");
+  const tp = MARCADOR.reduce((s, r) => s + r.pipe, 0), td = MARCADOR.reduce((s, r) => s + r.danny, 0);
+  const max = Math.max(...MARCADOR.flatMap(r => [r.pipe, r.danny]));
+  m.innerHTML = `<div class="cab"><span class="c-pipe">Pipe</span><span>partida</span><span class="c-yo">Dnnny</span></div>` +
+    MARCADOR.map(r => `<div class="fila">
+      <div class="barra izq"><b data-w="${r.pipe / max * 100}"></b><span data-v="${r.pipe}">${r.pipe}</span></div>
+      <div class="nombre">${r.juego}</div>
+      <div class="barra der"><b data-w="${r.danny / max * 100}"></b><span data-v="${r.danny}">${r.danny}</span></div>
+    </div>`).join("") +
+    `<div class="total"><span>${tp}</span><span>total</span><span>${td}</span></div>`;
+  const c = $("#coop");
+  c.innerHTML = `<p class="mono" style="margin:0 0 .9rem;color:var(--glow)">cooperativos · aquí ganamos los dos</p>` + COOP.map(j => `<div class="item">
+      <div class="tit"><span>${j.juego}</span><span>${j.estado}</span></div>
+      <div class="pista-barra">${j.partes.map(p => `<b data-w="${p.p}" style="background:${p.color}"></b>`).join("")}</div>
+      ${j.partes.some(p => p.nota) ? `<div class="notas">${j.partes.map(p => `<span style="color:${p.color}">${p.nota || ""}</span>`).join("")}</div>` : ""}
+    </div>`).join("") +
+    `<p class="mono" style="margin:.4rem 0 0;color:var(--muted)">… y muchos más por jugar.</p>`;
+  alEntrar.escenaMarcador = () => {
+    const todas = document.querySelectorAll("#escenaMarcador b[data-w]");
+    todas.forEach(b => b.style.width = "0");
+    setTimeout(() => {
+      todas.forEach(b => b.style.width = b.dataset.w + "%");
+      document.querySelectorAll("#marcador .barra span").forEach(s => {
+        const w = s.previousElementSibling.dataset.w;
+        s.style[s.parentElement.classList.contains("izq") ? "right" : "left"] = `calc(${w}% + .4rem)`;
+      });
+    }, reducido ? 0 : 1300);
+  };
+})();
+
+/* ============================================================
+   EL JUEGO · el dado de las promesas
+   ============================================================ */
+(() => {
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const cara = n => {
+    const c = i => PIPS[n].includes(i) ? "●" : " ";
+    const fila = k => `│ ${c(k)}   ${c(k + 1)}   ${c(k + 2)} │`;
+    return ["┌" + "─".repeat(11) + "┐", fila(0), fila(3), fila(6), "└" + "─".repeat(11) + "┘"].join("\n");
+  };
+  const dado = $("#dado"), pre = $("#caraDado"), carta = $("#carta"), cromos = $("#cromos"), stats = $("#stats");
+  const vistas = new Set(); let tiradas = 0, rodando = false;
+  pre.textContent = cara(5);
+  cromos.innerHTML = PROMESAS.map(p => `<li data-c="${p.cara}">${p.cara} · ${p.titulo}</li>`).join("");
+  const pintarStats = () => stats.textContent = `caras descubiertas: ${vistas.size}/6`;
+  pintarStats();
+  dado.onclick = async () => {
+    const faltan = PROMESAS.filter(p => !vistas.has(p.cara)).map(p => p.cara);
+    if (rodando || !faltan.length) return;
+    rodando = true; dado.classList.add("rodando"); tiradas++;
+    const sale = faltan[Math.floor(Math.random() * faltan.length)];
+    for (let i = 0; i < (reducido ? 1 : 12); i++) { pre.textContent = cara(1 + Math.floor(Math.random() * 6)); await esperar(55 + i * 6); }
+    pre.textContent = cara(sale); dado.classList.remove("rodando");
+    const p = PROMESAS.find(x => x.cara === sale), repetida = vistas.has(sale);
+    vistas.add(sale);
+    carta.classList.remove("nueva"); void carta.offsetWidth; carta.classList.add("nueva");
+    carta.innerHTML = `<p class="num">cara ${sale} · ${p.titulo}${repetida ? " · (otra vez, y con gusto)" : ""}</p><p class="prosa">${p.texto}</p>`;
+    cromos.querySelector(`[data-c="${sale}"]`).classList.add("si");
+    $("#dadoPie").textContent = vistas.size < 6 ? "otra vez" : "6/6 ✓";
+    pintarStats(); rodando = false;
+    if (vistas.size === 6) setTimeout(() => { $("#finJuego").classList.add("mostrar"); $("#finJuego").scrollIntoView({ behavior: reducido ? "auto" : "smooth", block: "nearest" }); }, 900);
+  };
+})();
+
+/* ============================================================
+   MONTAÑA RUSA
+   ============================================================ */
+(() => {
+  const st = Fondo.st, n = [0, 0, 0];
+  const C = [$("#cMano"), $("#cAbrazo"), $("#cBeso")], nombres = ["manos", "abrazos", "besos"];
+  st.onExtremo = i => { n[i]++; C[i].textContent = `${nombres[i]}: ${n[i]}`; };
+  st.onFin = () => $("#remate").classList.add("mostrar");
+  let temporizador;
+  const vuelta = () => { st.tc = TS; st.sigExt = 0; st.montando = true; };
+  $("#btnVuelta").onclick = vuelta;
+  alEntrar.escenaMontana = () => {
+    clearTimeout(temporizador);
+    if (!st.montando) { st.tc = TS; temporizador = setTimeout(() => { if (escenas[actual].id === "escenaMontana") vuelta(); }, reducido ? 0 : 2600); }
+  };
+})();
+
+/* ============================================================
+   FLORES · el nombre de Pipe en los pétalos
+   ============================================================ */
+(() => {
+  const FILAS = 18, COLS = 33;
+  const g = Array.from({ length: FILAS }, () => Array.from({ length: COLS }, () => [" ", ""]));
+  const pon = (f, c, txt, cls) => [...txt].forEach((ch, i) => { if (ch !== " ") g[f][c + i] = [ch, cls]; });
+  function flor(arriba, c, cls) {
+    const petalo = (f, col, letra) => { pon(f, col, "(", "par"); pon(f, col + 1, letra, cls); pon(f, col + 2, ")", "par"); };
+    petalo(arriba, c - 1, "P");          // arriba
+    petalo(arriba + 1, c + 2, "I");      // derecha
+    petalo(arriba + 2, c - 1, "P");      // abajo
+    petalo(arriba + 1, c - 4, "E");      // izquierda
+    pon(arriba + 1, c, "@", "ctr");
+  }
+  flor(0, 16, "pt-b"); flor(3, 8, "pt-a"); flor(3, 24, "pt-a");
+  for (let f = 3; f <= 12; f++) pon(f, 16, "|", "tl");
+  for (let f = 6; f <= 12; f++) { pon(f, 9 + (f - 6), "\\", "tl"); pon(f, 23 - (f - 6), "/", "tl"); }
+  pon(8, 10, "_", "tl"); pon(8, 22, "_", "tl");
+  pon(13, 14, ">(@)<", "lz");
+  pon(14, 15, "/|\\", "tl"); pon(15, 14, "/ | \\", "tl"); pon(16, 13, "/  |  \\", "tl");
+  [[0, 4, "*"], [1, 28, "+"], [2, 2, "·"], [0, 30, "·"], [6, 1, "+"], [7, 31, "*"], [10, 4, "·"], [11, 28, "·"], [17, 9, "✦"], [17, 23, "✦"]].forEach(([f, c, ch]) => pon(f, c, ch, "ch"));
+  pon(17, 12, "para Pipe", "lz");
+
+  const ramo = $("#ramo");
+  ramo.innerHTML = g.map(fila => {
+    let html = "", cls = null, buf = "";
+    const vaciar = () => { if (buf) html += cls ? `<span class="${cls}">${buf}</span>` : buf; buf = ""; };
+    fila.forEach(([ch, c]) => { if (c !== cls) { vaciar(); cls = c; } buf += ch; });
+    vaciar();
+    return `<span class="fila-r">${html.replace(/\s+$/, "")}</span>`;
+  }).join("");
+  const filas = [...ramo.querySelectorAll(".fila-r")];
+  let temps = [];
+  alEntrar.escenaFlores = () => {
+    temps.forEach(clearTimeout); temps = [];
+    filas.forEach(f => f.classList.remove("on"));
+    filas.slice().reverse().forEach((f, i) => temps.push(setTimeout(() => f.classList.add("on"), reducido ? 0 : 300 + i * 140)));
+  };
+})();
+
+$("#btnReiniciar").onclick = () => ir(1);
+</script>
+</body>
+</html>
